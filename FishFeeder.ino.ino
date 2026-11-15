@@ -33,13 +33,16 @@ void loop() {
   // 1. Prioritas Utama: State machine servo (presisi milidetik)
   pakanUpdate();
 
-  // 2. Proses sensor & jadwal tetap berjalan
+  // 2. Pengecekan jadwal tetap berjalan (wajib memakai jadwal.cpp versi non-blocking)
   jadwalUpdate();
-  stokUpdate();
-  jaringanUpdate();
 
-  // 3. Telegram hanya polling pesan baru saat katup tertutup agar tidak blocking
-  if (!pakanKatupTerbuka() && jaringanTerhubung()) {
-    tgUpdate();
+  // 3. Sensor, jaringan, dan Telegram ditahan saat katup terbuka agar tidak blocking & mencegah drop tegangan
+  if (!pakanKatupTerbuka()) {
+    stokUpdate();
+    jaringanUpdate();
+
+    if (jaringanTerhubung()) {
+      tgUpdate();
+    }
   }
 }

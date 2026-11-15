@@ -10,10 +10,12 @@ static bool sudahSlot[MAKS_JADWAL];
 static bool pengingatSlot[MAKS_JADWAL];
 static int hariTerakhir = -1;
 
+// Penampung notifikasi agar tidak mem-blocking servo saat katup terbuka
+static String pesanJadwalTertunda = "";
+
 void jadwalReset(bool tandaiLewat) {
   int m = menitHariIni();
   for (int i = 0; i < MAKS_JADWAL; i++) {
-    // Gunakan '>' (bukan '>=') agar jadwal yang baru ditambah di menit berjalan tetap dieksekusi
     bool lewat = tandaiLewat && i < cfg.jumlahJadwal && (m > cfg.jam[i] * 60 + cfg.menit[i]);
     sudahSlot[i] = lewat;
     pengingatSlot[i] = lewat;
@@ -78,27 +80,41 @@ String jadwalHapus(int idx) {
 }
 
 void jadwalUpdate() {
+  // 1. Kirim notifikasi yang tertunda HANYA SETELAH katup selesai menutup
+  if (pesanJadwalTertunda.length() > 0 && !pakanKatupTerbuka()) {
+    String msg = pesanJadwalTertunda;
+    pesanJadwalTertunda = "";
+    tgKirimPemilik(msg);
+  }
+
   DateTime now = waktuSekarang();
   if (now.day() != hariTerakhir) {
     hariTerakhir = now.day();
     jadwalReset(false);
   }
+
   int m = now.hour() * 60 + now.minute();
   for (int i = 0; i < cfg.jumlahJadwal; i++) {
     if (sudahSlot[i]) continue;
     int j = cfg.jam[i] * 60 + cfg.menit[i];
+    
     if (m >= j && m < j + TOLERANSI_MENIT) {
       String label = jamStr(cfg.jam[i], cfg.menit[i]);
       if (pakanBeri("Jadwal " + label)) {
         sudahSlot[i] = true;
         pengingatSlot[i] = true;
-        tgKirimPemilik("⏰ Pakan otomatis terjadwal (" + label + ") telah dijalankan.");
+        float detik = cfg.durasiBuka / 1000.0f;
+        // Simpan ke antrean, JANGAN panggil tgKirimPemilik() di sini!
+        pesanJadwalTertunda = "⏰ Pakan otomatis terjadwal (" + label + ") selesai (" + String(detik, 2) + " detik).";
       }
     } else if (m >= j + TOLERANSI_MENIT && !pengingatSlot[i]) {
-      tgKirimPemilikTombol(
-        "⚠️ Jadwal " + jamStr(cfg.jam[i], cfg.menit[i]) + " terlewat, belum diberi makan!",
-        "[[{\"text\":\"🍽 Beri sekarang\",\"callback_data\":\"/makan\"}]]");
-      pengingatSlot[i] = true;
+      // Aman dipanggil langsung karena katup tidak sedang dibuka oleh slot ini
+      if (!pakanKatupTerbuka()) {
+        tgKirimPemilikTombol(
+          "⚠️ Jadwal " + jamStr(cfg.jam[i], cfg.menit[i]) + " terlewat, belum diberi makan!",
+          "[[{\"text\":\"🍽 Beri sekarang\",\"callback_data\":\"/makan\"}]]");
+        pengingatSlot[i] = true;
+      }
     }
   }
 }
