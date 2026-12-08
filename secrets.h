@@ -10,5 +10,5 @@
 #define WIFI_PASSWORD_2 "aaaaaaaa1"
 
 #define WIFI_CHANNEL  6
-#define BOT_TOKEN     "8884808627:AAEnxK_stfkXsq6rmmiZp-IZ6G2u60uB49E"
+#define BOT_TOKEN     "8554221815:AAE0nX2rXFF49XANFEaseYGgsTNC-0Mo-qo"
 #define OWNER_CHAT_ID "1462141030"
